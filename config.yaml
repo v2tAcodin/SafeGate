@@ -1,0 +1,46 @@
+camera:
+  subtype: 0
+  reconnect_initial_delay_sec: 1.0
+  reconnect_max_delay_sec: 30.0
+  reconnect_backoff_factor: 2.0
+  transport: tcp
+  camera_id: CAM-01
+model:
+  weights_path: models/best.pt
+  fallback_weights: yolov8n.pt
+  imgsz: 640
+  conf: 0.5
+  iou: 0.5
+  frame_skip: 1
+  device: 0
+  half: true
+  use_tensorrt: false
+  tensorrt_engine_path: models/best.engine
+  violation_classes:
+  - no_helmet
+  - no_vest
+  - no_mask
+  - no_gloves
+  - no_boots
+  - person
+  compliant_classes:
+  - helmet
+  - vest
+  - mask
+  - gloves
+  - boots
+rules:
+  persistence_seconds: 3.0
+  dropout_tolerance_seconds: 0.5
+  cooldown_seconds: 30.0
+  roi_polygons: []
+alerts:
+  sound_enabled: true
+  telegram_enabled: false
+  evidence_dir: evidence
+  retention_days: 7
+storage:
+  db_path: storage/safety_violations.db
+web:
+  mjpeg_quality: 75
+  max_stream_width: 1280

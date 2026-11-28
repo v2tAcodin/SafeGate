@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Thống kê an toàn — PPE Sentinel{% endblock %}
+{% block page_heading %}Thống kê & Phân tích an toàn{% endblock %}
+
+{% block content %}
+<div class="stats-page-container">
+    <div class="page-header-bar">
+        <div>
+            <h2 class="page-title">Phân tích vi phạm bảo hộ lao động</h2>
+            <p class="page-subtitle">Theo dõi xu hướng theo giờ, biến động theo ngày và cơ cấu các nhóm vi phạm PPE.</p>
+        </div>
+
+        <div class="stats-controls">
+            <!-- Segmented Control synchronized with #stats-days-select -->
+            <div class="segmented-control" role="group" aria-label="Chọn khoảng thời gian thống kê">
+                <button type="button" class="segmented-btn active" data-days="7" onclick="selectStatsDays(7)">7 ngày</button>
+                <button type="button" class="segmented-btn" data-days="14" onclick="selectStatsDays(14)">14 ngày</button>
+                <button type="button" class="segmented-btn" data-days="30" onclick="selectStatsDays(30)">30 ngày</button>
+            </div>
+
+            <select id="stats-days-select" class="sr-only" aria-label="Khoảng thời gian thống kê" onchange="loadStats()">
+                <option value="7" selected>7 ngày qua</option>
+                <option value="14">14 ngày qua</option>
+                <option value="30">30 ngày qua</option>
+            </select>
+
+            <button type="button" class="btn btn-secondary" id="export-csv-btn" onclick="exportViolationsCSV()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Xuất CSV
+            </button>
+        </div>
+    </div>
+
+    <!-- Summary KPI Cards (4 cards) -->
+    <section class="kpi-grid" aria-label="Chỉ số tổng quan">
+        <div class="kpi-card">
+            <div class="kpi-icon-circle kpi-icon-danger" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <div class="kpi-data">
+                <span class="kpi-title">Tổng số vi phạm</span>
+                <span class="kpi-value text-danger" id="kpi-total-violations">--</span>
+                <span class="kpi-sub">Toàn bộ bản ghi trong hệ thống</span>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-icon-circle kpi-icon-orange" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div class="kpi-data">
+                <span class="kpi-title">Vi phạm hôm nay</span>
+                <span class="kpi-value text-warn" id="kpi-today-violations">--</span>
+                <span class="kpi-sub">Cộng dồn trong 24 giờ hôm nay</span>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-icon-circle kpi-icon-info" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div class="kpi-data">
+                <span class="kpi-title">Loại vi phạm phổ biến</span>
+                <span class="kpi-value text-accent" id="kpi-top-violation">--</span>
+                <span class="kpi-sub" id="kpi-top-violation-sub">Tỷ trọng cao nhất</span>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-icon-circle kpi-icon-warn" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <div class="kpi-data">
+                <span class="kpi-title">Khung giờ cao điểm</span>
+                <span class="kpi-value text-yellow" id="kpi-peak-hour">--:00</span>
+                <span class="kpi-sub">Giờ ghi nhận nhiều sự cố nhất hôm nay</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Charts Grid -->
+    <section class="charts-grid" aria-label="Biểu đồ thống kê">
+        <div class="card chart-card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Phân bố vi phạm theo giờ (Hôm nay)</h3>
+                    <p class="card-subtitle">Số lượt phát hiện từng khung giờ 00:00 – 23:00</p>
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="hourlyChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card chart-card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Xu hướng vi phạm theo ngày</h3>
+                    <p class="card-subtitle" id="daily-chart-subtitle">Biến động trong 7 ngày gần nhất</p>
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="dailyChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card chart-card chart-card-wide">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Cơ cấu vi phạm theo phân loại PPE</h3>
+                    <p class="card-subtitle">Tỷ lệ từng loại vi phạm bảo hộ được hệ thống ghi nhận</p>
+                </div>
+            </div>
+            <div class="chart-wrapper chart-wrapper-donut">
+                <canvas id="typeChart"></canvas>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/stats.js') }}"></script>
+{% endblock %}

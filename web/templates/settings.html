@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+
+{% block title %}Cấu hình hệ thống — PPE Sentinel{% endblock %}
+{% block page_heading %}Cấu hình hệ thống{% endblock %}
+
+{% block content %}
+<div class="settings-page-container">
+    <div class="page-header-bar">
+        <div>
+            <h2 class="page-title">Thiết lập tham số vận hành</h2>
+            <p class="page-subtitle">Tinh chỉnh mô hình nhận diện, luật thời gian, vùng giám sát ROI và cảnh báo áp dụng trực tiếp (hot-reload).</p>
+        </div>
+        <button id="save-settings-btn" class="btn btn-primary" type="button" onclick="saveSettings()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            <span>Lưu & Áp dụng</span>
+        </button>
+    </div>
+
+    <div id="settings-alert-banner" class="alert-banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Category Tabs -->
+    <div class="settings-tabs" role="tablist" aria-label="Nhóm cấu hình">
+        <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-tab="model" onclick="switchSettingsTab('model')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/></svg>
+            Mô hình & Suy luận
+        </button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-tab="rules" onclick="switchSettingsTab('rules')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Luật & Thời gian
+        </button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-tab="roi" onclick="switchSettingsTab('roi')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg>
+            Vùng giám sát ROI
+        </button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-tab="alerts" onclick="switchSettingsTab('alerts')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            Cảnh báo & Lưu trữ
+        </button>
+    </div>
+
+    <!-- Tab 1: Model & Inference -->
+    <section id="panel-model" class="settings-panel active" role="tabpanel">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Mô hình & Suy luận AI (YOLOv8)</h3>
+                    <p class="card-subtitle">Kiểm soát độ nhạy phát hiện, kích thước ảnh đầu vào và tăng tốc GPU CUDA.</p>
+                </div>
+            </div>
+            <div class="settings-form-grid">
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-conf">Ngưỡng độ tin cậy (Confidence)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Độ tin cậy tối thiểu để chấp nhận khung nhận diện. Tăng giá trị giúp giảm báo động giả.">i</span>
+                        </span>
+                        <span class="range-value-badge" id="badge-conf">0.45</span>
+                    </div>
+                    <div class="slider-control-row">
+                        <input type="range" id="set-conf-range" min="0.1" max="0.95" step="0.05" value="0.45" oninput="syncRange('set-conf-range', 'set-conf')">
+                        <input type="number" id="set-conf" min="0.1" max="0.95" step="0.01" value="0.45" class="input-sm" oninput="syncNumber('set-conf', 'set-conf-range')">
+                    </div>
+                    <small class="form-help">Khoảng giá trị hợp lệ: 0.10 – 0.95 (khuyến nghị 0.45 – 0.55).</small>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-iou">Ngưỡng chồng lấp IoU (NMS)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Ngưỡng lọc khung trùng lặp (Non-Maximum Suppression). Giá trị thấp hơn sẽ loại bỏ nhiều khung chồng nhau hơn.">i</span>
+                        </span>
+                        <span class="range-value-badge" id="badge-iou">0.45</span>
+                    </div>
+                    <div class="slider-control-row">
+                        <input type="range" id="set-iou-range" min="0.1" max="0.9" step="0.05" value="0.45" oninput="syncRange('set-iou-range', 'set-iou')">
+                        <input type="number" id="set-iou" min="0.1" max="0.9" step="0.01" value="0.45" class="input-sm" oninput="syncNumber('set-iou', 'set-iou-range')">
+                    </div>
+                    <small class="form-help">Khoảng giá trị hợp lệ: 0.10 – 0.90.</small>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-imgsz">Kích thước ảnh suy luận (imgsz)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Độ phân giải đưa vào mô hình YOLO. Lớn hơn nhận diện vật thể nhỏ tốt hơn nhưng tăng độ trễ.">i</span>
+                        </span>
+                    </div>
+                    <select id="set-imgsz" class="select-input">
+                        <option value="480">480 px (Nhanh nhất)</option>
+                        <option value="640" selected>640 px (Cân bằng — Mặc định)</option>
+                        <option value="960">960 px (Chi tiết cao)</option>
+                        <option value="1280">1280 px (Độ chính xác tối đa)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-frameskip">Bỏ qua khung hình (Frame Skip)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Số khung hình lấy mẫu. Chọn 1 để xử lý mọi khung hình trên GPU, hoặc 2–3 khi chạy CPU.">i</span>
+                        </span>
+                    </div>
+                    <select id="set-frameskip" class="select-input">
+                        <option value="1">1 — Xử lý mọi khung hình (Thời gian thực)</option>
+                        <option value="2">2 — Xử lý mỗi 2 khung hình</option>
+                        <option value="3">3 — Xử lý mỗi 3 khung hình</option>
+                    </select>
+                </div>
+
+                <div class="form-group form-group-full">
+                    <div class="switch-row">
+                        <div class="switch-meta">
+                            <span class="switch-title">Bật chế độ chính xác bán phần FP16 (NVIDIA CUDA)</span>
+                            <span class="switch-desc">Tăng tốc suy luận và giảm một nửa VRAM trên GPU RTX 3060 mà hầu như không giảm độ chính xác.</span>
+                        </div>
+                        <label class="switch" aria-label="Bật FP16 Half Precision">
+                            <input type="checkbox" id="set-half" checked>
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tab 2: Rules & Temporal Persistence -->
+    <section id="panel-rules" class="settings-panel" role="tabpanel">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Luật kiểm tra & Độ bền thời gian</h3>
+                    <p class="card-subtitle">Loại bỏ cảnh báo nhiễu thoáng qua nhờ bộ lọc duy trì liên tục, dung sai gián đoạn và thời gian nghỉ.</p>
+                </div>
+            </div>
+            <div class="settings-form-grid">
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-persistence">Ngưỡng duy trì T (giây)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Thời gian vi phạm phải tồn tại liên tục trước khi hệ thống chính thức phát cảnh báo.">i</span>
+                        </span>
+                    </div>
+                    <input type="number" id="set-persistence" min="0.5" max="60.0" step="0.5" value="3.0" class="input-number mono">
+                    <small class="form-help">Mặc định: 3.0 giây.</small>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-dropout">Dung sai gián đoạn G (giây)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Cho phép mất dấu đối tượng ngắn trong khoảng này mà không đặt lại bộ đếm vi phạm.">i</span>
+                        </span>
+                    </div>
+                    <input type="number" id="set-dropout" min="0.1" max="5.0" step="0.1" value="0.5" class="input-number mono">
+                    <small class="form-help">Mặc định: 0.5 giây.</small>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-cooldown">Thời gian nghỉ cảnh báo — Cooldown (giây)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Khoảng thời gian tạm ngưng gửi cảnh báo lặp lại cho cùng một loại vi phạm.">i</span>
+                        </span>
+                    </div>
+                    <input type="number" id="set-cooldown" min="1.0" max="300.0" step="1.0" value="30.0" class="input-number mono">
+                    <small class="form-help">Mặc định: 30.0 giây.</small>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-violation-classes">Danh sách lớp vi phạm (phân cách bằng dấu phẩy)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Tên các class từ model.names sẽ bị tính là vi phạm (không phân biệt hoa thường).">i</span>
+                        </span>
+                    </div>
+                    <input type="text" id="set-violation-classes" class="input-text mono" value="no_helmet, no_vest, person">
+                    <small class="form-help">Ví dụ: no_helmet, no_vest, no_mask, no_gloves, no_boots</small>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tab 3: ROI Polygons -->
+    <section id="panel-roi" class="settings-panel" role="tabpanel">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Vùng giám sát quan tâm (ROI Polygons)</h3>
+                    <p class="card-subtitle">Nhấp trực tiếp lên khung hình để vẽ đa giác vùng giám sát, hoặc chỉnh sửa tọa độ JSON chuẩn hóa [0.0 – 1.0].</p>
+                </div>
+                <div class="flex-center gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="setPresetROI()">Khung mẫu (10%)</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="clearROI()">Xóa (Toàn khung)</button>
+                </div>
+            </div>
+
+            <div class="roi-editor-grid">
+                <!-- Interactive Canvas ROI Drawer -->
+                <div>
+                    <div class="roi-canvas-shell">
+                        <img id="roi-preview-img" src="" data-stream-src="/video_feed" alt="Khung hình tham chiếu ROI" class="roi-bg-frame">
+                        <canvas id="roi-canvas" class="roi-canvas"></canvas>
+                    </div>
+                    <div class="roi-toolbar">
+                        <span class="text-sm text-secondary" id="roi-draw-hint">Nhấp chuột trái để thêm đỉnh · Nhấp nút “Chốt vùng” khi đủ ≥ 3 điểm</span>
+                        <div class="flex-center gap-2">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="roiUndoPoint()">Hoàn tác điểm</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="roiFinishPolygon()">Chốt vùng</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- JSON Editor with Real-time Validation -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-roi-json">Tọa độ ROI (JSON)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Mảng các đa giác [[[x1,y1],[x2,y2],...]]. Để trống [] để giám sát toàn bộ khung hình.">i</span>
+                        </span>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="validateROI()">Kiểm tra JSON</button>
+                    </div>
+                    <textarea id="set-roi-json" rows="10" class="textarea-code" placeholder="[]" spellcheck="false"></textarea>
+                    <div id="roi-validation-status" class="validation-msg is-valid" aria-live="polite">
+                        JSON hợp lệ · Giám sát toàn khung hình
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tab 4: Alerts & Storage -->
+    <section id="panel-alerts" class="settings-panel" role="tabpanel">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Cảnh báo, Luồng phát & Lưu trữ</h3>
+                    <p class="card-subtitle">Thiết lập âm thanh báo động, thông báo Telegram, thời hạn lưu ảnh bằng chứng và chất lượng MJPEG.</p>
+                </div>
+            </div>
+            <div class="settings-form-grid">
+                <div class="form-group form-group-full">
+                    <div class="switch-row">
+                        <div class="switch-meta">
+                            <span class="switch-title">Bật còi / âm thanh cảnh báo trên bảng điều khiển</span>
+                            <span class="switch-desc">Phát tín hiệu cảnh báo qua Web Audio API ngay khi ghi nhận vi phạm mới.</span>
+                        </div>
+                        <label class="switch" aria-label="Bật âm thanh cảnh báo">
+                            <input type="checkbox" id="set-sound-alert" checked>
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group form-group-full">
+                    <div class="switch-row">
+                        <div class="switch-meta">
+                            <span class="switch-title">Bật thông báo tức thời qua Telegram</span>
+                            <span class="switch-desc">Tự động gửi ảnh bằng chứng kèm thời gian tới nhóm quản lý (yêu cầu cấu hình TELEGRAM_TOKEN & TELEGRAM_CHAT_ID trong .env).</span>
+                        </div>
+                        <label class="switch" aria-label="Bật thông báo Telegram">
+                            <input type="checkbox" id="set-telegram-alert">
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-retention">Thời hạn lưu trữ bằng chứng (ngày)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Tự động dọn dẹp ảnh chụp và bản ghi SQLite cũ hơn số ngày này để tránh đầy ổ đĩa.">i</span>
+                        </span>
+                    </div>
+                    <input type="number" id="set-retention" min="1" max="90" value="7" class="input-number mono">
+                    <small class="form-help">Khoảng giá trị: 1 – 90 ngày.</small>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <span class="form-label-left">
+                            <label for="set-mjpeg-quality">Chất lượng nén luồng MJPEG (10 – 100)</label>
+                            <span class="info-tooltip" tabindex="0" data-tooltip="Chất lượng JPEG truyền qua mạng LAN. Giá trị thấp giảm băng thông nhưng ảnh kém nét hơn.">i</span>
+                        </span>
+                    </div>
+                    <input type="number" id="set-mjpeg-quality" min="10" max="100" value="75" class="input-number mono">
+                    <small class="form-help">Khuyến nghị: 70 – 85 cho mạng LAN nhà máy.</small>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sticky Unsaved Changes Bar -->
+    <div id="sticky-save-bar" class="sticky-save-bar hidden" role="region" aria-label="Thanh lưu thay đổi">
+        <div class="sticky-save-info">
+            <span class="unsaved-dot" aria-hidden="true"></span>
+            <span>Bạn có thay đổi chưa lưu trong cấu hình hệ thống</span>
+        </div>
+        <div class="sticky-save-actions">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="discardSettingsChanges()">Hủy</button>
+            <button type="button" id="sticky-save-btn" class="btn btn-primary btn-sm" onclick="saveSettings()">Lưu cấu hình</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+{% endblock %}

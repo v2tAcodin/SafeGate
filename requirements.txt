@@ -1,0 +1,13 @@
+# PyTorch with CUDA 12.1 (Install using: pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121)
+torch>=2.2.0
+torchvision>=0.17.0
+ultralytics>=8.1.0
+opencv-python>=4.8.0
+Flask>=3.0.0
+PyYAML>=6.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+pytest>=8.0.0
+Pillow>=10.0.0
+numpy>=1.24.0
+

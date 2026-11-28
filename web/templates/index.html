@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Giám sát trực tiếp — PPE Sentinel{% endblock %}
+{% block page_heading %}Giám sát trực tiếp{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Left Column: Live Video Stream & Telemetry -->
+    <div class="stream-column">
+        <section id="video-card" class="card video-card" aria-label="Luồng camera trực tiếp">
+            <div class="video-container" id="video-container">
+                <!-- HUD Top Overlay -->
+                <div class="video-hud-top">
+                    <div class="hud-pill-group">
+                        <span class="hud-badge hud-badge-live">
+                            <span class="live-dot" aria-hidden="true"></span>
+                            LIVE
+                        </span>
+                        <span class="hud-badge mono" id="hud-camera-name">
+                            {{ config.camera.camera_id if config and config.camera else 'CAM-01' }}
+                        </span>
+                        <span class="hud-badge mono" id="stream-meta-resolution">-- x --</span>
+                    </div>
+                    <div class="hud-pill-group">
+                        <button type="button" class="hud-action-btn" onclick="captureQuickSnapshot()" aria-label="Chụp nhanh khung hình" title="Chụp nhanh khung hình">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                                <circle cx="12" cy="13" r="4"/>
+                            </svg>
+                        </button>
+                        <button type="button" class="hud-action-btn" onclick="toggleVideoFullscreen()" aria-label="Toàn màn hình" title="Toàn màn hình">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="15 3 21 3 21 9"/>
+                                <polyline points="9 21 3 21 3 15"/>
+                                <line x1="21" y1="3" x2="14" y2="10"/>
+                                <line x1="3" y1="21" x2="10" y2="14"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <img
+                    id="video-stream"
+                    src="/video_feed"
+                    alt="Luồng giám sát bảo hộ lao động trực tiếp"
+                    class="video-element"
+                    onerror="handleStreamError(this)"
+                >
+
+                <!-- Reconnecting Overlay -->
+                <div id="video-overlay-banner" class="stream-error-overlay hidden" role="status" aria-live="polite">
+                    <div class="spinner" aria-hidden="true"></div>
+                    <strong>Mất kết nối luồng video</strong>
+                    <span class="text-sm text-secondary">Đang kết nối lại tới camera...</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Telemetry Stat Cards -->
+        <section class="telemetry-grid" aria-label="Thông số hiệu năng hệ thống">
+            <div class="stat-card" id="card-fps">
+                <div class="stat-card-top">
+                    <span class="metric-label">FPS suy luận</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    </span>
+                </div>
+                <span class="metric-value" id="fps-val">--</span>
+            </div>
+
+            <div class="stat-card" id="card-inf-latency">
+                <div class="stat-card-top">
+                    <span class="metric-label">Độ trễ mô hình</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+                    </span>
+                </div>
+                <span class="metric-value" id="inf-latency-val">-- ms</span>
+            </div>
+
+            <div class="stat-card" id="card-e2e-latency">
+                <div class="stat-card-top">
+                    <span class="metric-label">Độ trễ đầu cuối</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </span>
+                </div>
+                <span class="metric-value text-accent" id="e2e-latency-val">-- ms</span>
+            </div>
+
+            <div class="stat-card" id="card-device">
+                <div class="stat-card-top">
+                    <span class="metric-label">Thiết bị xử lý</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    </span>
+                </div>
+                <span class="metric-value text-green" id="device-val" title="Thiết bị suy luận">CUDA (FP16)</span>
+            </div>
+
+            <div class="stat-card" id="card-active-viol">
+                <div class="stat-card-top">
+                    <span class="metric-label">Vi phạm hiện tại</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    </span>
+                </div>
+                <span class="metric-value text-danger" id="active-viol-count" aria-live="polite">0</span>
+            </div>
+        </section>
+    </div>
+
+    <!-- Right Column: Violations Timeline -->
+    <aside class="log-column" aria-label="Nhật ký vi phạm">
+        <div class="card log-card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    Nhật ký vi phạm
+                </h2>
+                <div class="live-pill">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    TRỰC TIẾP
+                </div>
+            </div>
+
+            <!-- Compact Single-Row Filter Bar -->
+            <div class="filter-bar">
+                <label for="filter-type" class="sr-only">Loại vi phạm</label>
+                <select id="filter-type" aria-label="Lọc theo loại vi phạm" onchange="loadViolations()">
+                    <option value="all">Tất cả loại</option>
+                    {% for vt in distinct_types %}
+                    <option value="{{ vt }}">{{ vt }}</option>
+                    {% endfor %}
+                </select>
+
+                <label for="filter-date" class="sr-only">Ngày</label>
+                <input type="date" id="filter-date" aria-label="Lọc theo ngày" onchange="loadViolations()">
+
+                <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()" title="Đặt lại bộ lọc">
+                    Đặt lại
+                </button>
+            </div>
+
+            <!-- Timeline Card List (keeps #violations-tbody ID) -->
+            <div class="timeline-container">
+                <div id="violations-tbody" class="violations-list" aria-live="polite">
+                    <!-- Skeleton Loader -->
+                    <div class="skeleton-item"><div class="skeleton-box skeleton-thumb"></div><div class="skeleton-lines"><div class="skeleton-box skeleton-line"></div><div class="skeleton-box skeleton-line-short"></div></div></div>
+                    <div class="skeleton-item"><div class="skeleton-box skeleton-thumb"></div><div class="skeleton-lines"><div class="skeleton-box skeleton-line"></div><div class="skeleton-box skeleton-line-short"></div></div></div>
+                    <div class="skeleton-item"><div class="skeleton-box skeleton-thumb"></div><div class="skeleton-lines"><div class="skeleton-box skeleton-line"></div><div class="skeleton-box skeleton-line-short"></div></div></div>
+                </div>
+            </div>
+
+            <div class="card-footer">
+                <span class="text-sm text-secondary mono" id="total-count-label">Tổng: 0</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="loadViolations()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10"/>
+                        <polyline points="1 20 1 14 7 14"/>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                    </svg>
+                    Làm mới
+                </button>
+            </div>
+        </div>
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.PPE_STATUS_POLL_MANAGED = true;</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
