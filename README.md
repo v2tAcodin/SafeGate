@@ -1,6 +1,6 @@
 # 🛡️ Workplace Safety Monitoring System (PPE Detection)
 
-A production-grade, low-latency, real-time Computer Vision safety monitoring system built for industrial workplace compliance. The system monitors IP camera feeds (specifically Imou cameras via RTSP/TCP), video files, or USB webcams, applies YOLOv8 deep learning models accelerated by NVIDIA RTX 3060 CUDA (FP16 half-precision), enforces temporal persistence rules and Region of Interest (ROI) boundaries, and triggers multi-channel alerts (audio sirens, Telegram notifications, and SQLite evidence records).
+A production-grade, low-latency, real-time Computer Vision safety monitoring system built for industrial workplace compliance. The system monitors IP camera feeds (specifically Imou cameras via RTSP/TCP), video files, or USB webcams, applies YOLOv8 deep learning models accelerated by NVIDIA RTX 3060 CUDA (FP16 half-precision), enforces temporal persistence rules and Region of Interest (ROI) boundaries, and triggers real-time alerts (in-browser audio sirens, live dashboard notifications, and SQLite evidence records).
 
 ---
 
@@ -26,11 +26,10 @@ A production-grade, low-latency, real-time Computer Vision safety monitoring sys
    - **Per-Violation Cooldown ($30\text{s}$)**: Suppresses alert floods for the same violation type.
    - **ROI Polygons**: Restricts detection to user-defined zones (bounding box center must lie inside polygon).
 
-4. **Multi-Channel Alerts & SQLite Storage (`alerts/`, `storage/`)**:
+4. **Real-Time Alerts & SQLite Storage (`alerts/`, `storage/`)**:
    - Saves annotated high-resolution evidence snapshots to `evidence/`.
    - Inserts records into SQLite (`id`, `timestamp`, `camera_id`, `violation_type`, `confidence`, `image_path`).
-   - Non-blocking Telegram alerts with photo upload (failures never crash the pipeline).
-   - In-browser synthesized audio siren via Web Audio API (toggleable).
+   - In-browser synthesized audio siren via Web Audio API (toggleable) and live SSE dashboard alerts.
    - Configurable automatic retention cleanup (prunes DB records and snapshot files older than $N$ days).
 
 5. **Web Dashboard (`web/`)**:
@@ -48,7 +47,7 @@ A production-grade, low-latency, real-time Computer Vision safety monitoring sys
 ## 📂 Project Structure
 
 ```
-├── .env                      # Active environment configuration (camera credentials, telegram, auth)
+├── .env                      # Active environment configuration (camera credentials, web host/port, auth)
 ├── .env.example              # Environment variables template
 ├── .gitignore                # Git ignore rules (.env, evidence/, *.db, models/, __pycache__)
 ├── config.yaml               # Application configuration (camera, model, rules, alerts, web)
@@ -83,7 +82,7 @@ A production-grade, low-latency, real-time Computer Vision safety monitoring sys
 │
 ├── alerts/
 │   ├── __init__.py
-│   ├── notifier.py           # Non-blocking Telegram notifier & event dispatcher
+│   ├── notifier.py           # Alert event dispatcher & SSE broadcaster
 │   └── snapshot.py           # Evidence snapshot storage and retention pruner
 │
 ├── web/
@@ -213,7 +212,7 @@ python benchmark.py --video sample_ppe.mp4 --frames 100
 ## 🧠 Architectural Design Trade-Offs
 
 1. **Threading vs. Multiprocessing**:
-   - *Decision*: Multithreading with dedicated worker threads (`RTSPCaptureThread`, `InferenceThread`, `TelegramNotifierWorker`) communicating via locks and thread-safe buffers.
+   - *Decision*: Multithreading with dedicated worker threads (`RTSPCaptureThread`, `InferenceThread`) communicating via locks and thread-safe buffers.
    - *Rationale*: OpenCV frame decoding and PyTorch CUDA tensor execution release Python's GIL. Shared memory overhead between processes for large 1080p/720p frame arrays is eliminated, achieving lower latency and simpler synchronization.
 
 2. **MJPEG vs. WebRTC / WebSocket**:
